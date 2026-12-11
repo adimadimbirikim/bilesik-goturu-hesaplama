@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bileşik Götürü Simülasyonu | @adimadimbirikim</title>
+<title>Bileşik Götürü Simülasyonu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -669,7 +669,7 @@ input:checked + .slider-toggle:before {
       <span class="brand-dot"></span>
       <span>Bileşik Götürü Simülasyonu</span>
     </div>
-    <span class="badge">@adimadimbirikim</span>
+    <span class="badge">Simülasyon</span>
   </header>
 
   <div class="dashboard-grid">
@@ -685,14 +685,14 @@ input:checked + .slider-toggle:before {
       <section class="stats">
         <div class="stat r">
           <div>
-            <span id="spentTitle">10 Yılda Harcanan</span>
+            <span id="spentTitle">1 Yılda Harcanan</span>
             <span class="small-note" id="spentNote">Etiket toplamı</span>
           </div>
           <b id="totalSpent">0 TL</b>
         </div>
         <div class="stat g">
           <div>
-            <span id="oppTitle">10 Yıl Sonraki Servet</span>
+            <span id="oppTitle">1 Yıl Sonraki Servet</span>
             <span class="small-note">Bileşik birikim</span>
           </div>
           <b id="opportunityCost">0 TL</b>
@@ -782,11 +782,11 @@ input:checked + .slider-toggle:before {
           <div class="slider-label">
             <span>Zaman Dilimi</span>
             <div class="input-box-wrapper">
-              <input type="number" id="yearsInput" class="num-input" value="10" min="1" max="40" step="1">
+              <input type="number" id="yearsInput" class="num-input" value="1" min="1" max="40" step="1">
               <span class="unit">Yıl</span>
             </div>
           </div>
-          <input type="range" id="yearsSlider" min="1" max="30" step="1" value="10" aria-label="Zaman dilimi">
+          <input type="range" id="yearsSlider" min="1" max="30" step="1" value="1" aria-label="Zaman dilimi">
         </div>
       </section>
 
@@ -846,15 +846,20 @@ function calculate(){
   const years=parseInt(yearsInput.value)||0;
   const grow=increaseExpenseCheck.checked;
 
-  let cumSpent=0, cumOpp=0, cur=daily;
+  let cumSpent=0, cumOpp=0, realSpent=0, cur=daily, monthIdx=0;
   const mRate=Math.pow(1+rate/100,1/12)-1;
+  const mInf=Math.pow(1+inflation/100,1/12)-1;
 
   for(let y=1;y<=years;y++){
     if(y>1 && grow) cur*= (1+inflation/100);
     const yearly=cur*365;
     cumSpent+=yearly;
     const m=yearly/12;
-    for(let i=0;i<12;i++) cumOpp = cumOpp*(1+mRate)+m;
+    for(let i=0;i<12;i++){
+      monthIdx++;
+      cumOpp = cumOpp*(1+mRate)+m;
+      realSpent += m / Math.pow(1+mInf, monthIdx);
+    }
   }
 
   const finalOpp = Math.round(cumOpp);
@@ -862,8 +867,7 @@ function calculate(){
   const extra = finalOpp-cumSpent;
   const realRet = ((1+rate/100)/(1+inflation/100)-1)*100;
   const lastMonthly = cur*365/12;
-  const todayPurchasingPower = daily*365*years;
-  last={daily,inflation,rate,years,grow,spent:cumSpent,bal:finalOpp,real,todayPurchasingPower};
+  last={daily,inflation,rate,years,grow,spent:cumSpent,bal:finalOpp,real,realSpent};
 
   $('lead').textContent = 'Günde '+fmt(daily)+' TL harcamak, '+years+' yılda sana şuna mal oluyor';
   countTo($('heroNum'),shown,finalOpp); shown=finalOpp;
@@ -880,7 +884,7 @@ function calculate(){
   $('realVal').textContent = fmt(real)+' TL';
   
   $('spentNote').textContent = `${years} yıldaki etiket toplamı`;
-  $('realNote').textContent = `Harcasaydın: ${fmt(todayPurchasingPower)} TL vs Biriktirseydin: ${fmt(real)} TL`;
+  $('realNote').textContent = `Harcamanın Bugünkü Değeri: ${fmt(realSpent)} TL → Birikimin Bugünkü Değeri: ${fmt(real)} TL`;
 
   document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',+c.dataset.v===daily));
 }
@@ -928,18 +932,17 @@ function renderCardDataUrl(){
   x.strokeStyle='rgba(56, 189, 248, 0.2)';
   x.lineWidth=1.5;
   x.beginPath();
-  x.roundRect(140, 935, 800, 75, 12);
+  x.roundRect(90, 935, 900, 75, 12);
   x.fill();
   x.stroke();
   
-  x.fillStyle='#94a3b8'; x.font='500 24px '+F;
-  x.fillText(`Harcasaydın: ${fmt(last.todayPurchasingPower)} TL alım gücü → Biriktirseydin: ${fmt(last.real)} TL alım gücü`, 540, 980);
+  x.fillStyle='#94a3b8'; x.font='500 22px '+F;
+  x.fillText(`Harcamanın Bugünkü Değeri: ${fmt(last.realSpent)} TL → Birikimin Bugünkü Değeri: ${fmt(last.real)} TL`, 540, 980);
   
   x.fillStyle='#64748b'; x.font='500 28px '+F;
-  x.fillText('Yıllık Getiri %'+last.rate+' · Yıllık Enflasyon %'+last.inflation+(last.grow?' · Harcama enflasyonla artıyor':''),540,1070);
+  x.fillText('Yıllık Getiri %'+last.rate+' · Yıllık Enflasyon %'+last.inflation+(last.grow?' · Harcama enflasyonla artıyor':''),540,1075);
   
-  x.fillStyle='#10b981'; x.font='800 36px '+F; x.fillText('@adimadimbirikim',540,1185);
-  x.fillStyle='#64748b'; x.font='400 24px '+F; x.fillText('Farkındalık simülasyonudur, yatırım tavsiyesi değildir.',540,1245);
+  x.fillStyle='#64748b'; x.font='400 24px '+F; x.fillText('Farkındalık simülasyonudur, yatırım tavsiyesi değildir.',540,1225);
   
   return c.toDataURL('image/png');
 }
