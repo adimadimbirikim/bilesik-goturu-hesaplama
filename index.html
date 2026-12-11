@@ -259,6 +259,16 @@ body {
   line-height: 1.3;
 }
 
+.stat .sub-val {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 3px;
+  line-height: 1.25;
+}
+
 .stat.r b { color: #fda4af; }
 .stat.g b { color: #6ee7b7; }
 .stat.b b { color: #7dd3fc; }
@@ -694,13 +704,14 @@ input:checked + .slider-toggle:before {
           <div>
             <span id="oppTitle">1 Yıl Sonraki Servet</span>
             <span class="small-note">Bileşik birikim</span>
+            <span class="sub-val" id="oppRealSub">Reel: 0 TL</span>
           </div>
           <b id="opportunityCost">0 TL</b>
         </div>
         <div class="stat b">
           <div>
-            <span>Birikimin Bugünkü Karşılığı</span>
-            <span class="small-note" id="realNote">Enflasyondan arınmış</span>
+            <span>Reel Net Fark</span>
+            <span class="small-note" id="realNote">Bugünkü değer farkı</span>
           </div>
           <b id="realVal">0 TL</b>
         </div>
@@ -895,13 +906,14 @@ function calculate(){
 
   const finalOpp = Math.round(cumOpp);
   const real = finalOpp/Math.pow(1+inflation/100,years);
+  const realNet = real - realSpent;
   const extra = finalOpp-cumSpent;
   const realRet = ((1+rate/100)/(1+inflation/100)-1)*100;
   const lastMonthly = cur*365/12;
   const monthlyInvest = (daily*365)/12;
   const avgMonthlyInvest = cumSpent / (years * 12);
   const scenario = getScenarioNote(rate, inflation);
-  last={daily,inflation,rate,years,grow,spent:cumSpent,bal:finalOpp,real,realSpent,monthlyInvest,lastMonthly,avgMonthlyInvest,scenarioCard:scenario.card};
+  last={daily,inflation,rate,years,grow,spent:cumSpent,bal:finalOpp,real,realSpent,realNet,monthlyInvest,lastMonthly,avgMonthlyInvest,scenarioCard:scenario.card};
 
   $('lead').textContent = 'Günde '+fmt(daily)+' TL harcamak, '+years+' yılda sana şuna mal oluyor';
   countTo($('heroNum'),shown,finalOpp); shown=finalOpp;
@@ -913,12 +925,13 @@ function calculate(){
   
   $('spentTitle').textContent = `${years} Yılda Harcanan`;
   $('oppTitle').textContent = `${years} Yıl Sonraki Servet`;
+  $('oppRealSub').textContent = `Enflasyondan arındırılmış: ${fmt(real)} TL`;
   $('totalSpent').textContent = fmt(cumSpent)+' TL';
   $('opportunityCost').textContent = fmt(finalOpp)+' TL';
-  $('realVal').textContent = fmt(real)+' TL';
+  $('realVal').textContent = (realNet>=0?'+':'')+fmt(realNet)+' TL';
   
   $('spentNote').textContent = `${years} yıldaki etiket toplamı`;
-  $('realNote').textContent = scenario.ui;
+  $('realNote').textContent = realNet >= 0 ? 'Bugünkü değerde reel kazanç' : 'Bugünkü değerde reel kayıp';
 
   document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',+c.dataset.v===daily));
 }
