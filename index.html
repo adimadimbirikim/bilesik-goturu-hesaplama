@@ -821,21 +821,23 @@ const dailyInput=$('dailyInput'), dailySlider=$('dailySlider'),
       yearsInput=$('yearsInput'), yearsSlider=$('yearsSlider'),
       increaseExpenseCheck=$('increaseExpenseCheck');
 
-let shown = 0, last = null, latestDataUrl = '';
+let shown = 0, last = null, latestDataUrl = '', animFrame = null;
 
 function updateSliderTrack(s){
   const min=parseFloat(s.min)||0, max=parseFloat(s.max)||100, v=Math.min(Math.max(parseFloat(s.value)||0,min),max);
-  const p=((v-min)/(max-min))*100;
+  const p=Math.min(Math.max(((v-min)/(max-min))*100,0),100);
   s.style.background=`linear-gradient(to right,#10b981 0%,#10b981 ${p}%,#1e293b ${p}%,#1e293b 100%)`;
 }
 
 function countTo(node,from,to,ms=550){
+  if(animFrame) cancelAnimationFrame(animFrame);
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){node.textContent=fmt(to);return}
   const t0=performance.now();
   (function step(t){
     const p=Math.min((t-t0)/ms,1), e=1-Math.pow(1-p,3);
     node.textContent=fmt(from+(to-from)*e);
-    if(p<1) requestAnimationFrame(step);
+    if(p<1) animFrame=requestAnimationFrame(step);
+    else animFrame=null;
   })(t0);
 }
 
@@ -858,11 +860,21 @@ function getScenarioNote(rate, inflation){
   };
 }
 
+function fitText(ctx, text, x, y, maxWidth, baseSize, minSize, fontFamily, weight='500'){
+  let size = baseSize;
+  ctx.font = `${weight} ${size}px ${fontFamily}`;
+  while(size > minSize && ctx.measureText(text).width > maxWidth){
+    size -= 1;
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+  }
+  ctx.fillText(text, x, y);
+}
+
 function calculate(){
-  const daily=parseFloat(dailyInput.value)||0;
-  const inflation=parseFloat(inflationInput.value)||0;
-  const rate=parseFloat(rateInput.value)||0;
-  const years=parseInt(yearsInput.value)||0;
+  const daily=Math.max(0,parseFloat(dailyInput.value)||0);
+  const inflation=Math.max(0,parseFloat(inflationInput.value)||0);
+  const rate=Math.max(0,parseFloat(rateInput.value)||0);
+  const years=Math.min(Math.max(1,parseInt(yearsInput.value,10)||1),100);
   const grow=increaseExpenseCheck.checked;
 
   let cumSpent=0, cumOpp=0, realSpent=0, cur=daily, monthIdx=0;
@@ -887,7 +899,7 @@ function calculate(){
   const realRet = ((1+rate/100)/(1+inflation/100)-1)*100;
   const lastMonthly = cur*365/12;
   const monthlyInvest = (daily*365)/12;
-  const avgMonthlyInvest = years > 0 ? cumSpent / (years * 12) : 0;
+  const avgMonthlyInvest = cumSpent / (years * 12);
   const scenario = getScenarioNote(rate, inflation);
   last={daily,inflation,rate,years,grow,spent:cumSpent,bal:finalOpp,real,realSpent,monthlyInvest,lastMonthly,avgMonthlyInvest,scenarioCard:scenario.card};
 
@@ -913,7 +925,12 @@ function calculate(){
 
 function syncPair(input,slider){
   updateSliderTrack(slider);
-  input.addEventListener('input',()=>{slider.value=input.value;updateSliderTrack(slider);calculate()});
+  input.addEventListener('input',()=>{
+    const raw=parseFloat(input.value);
+    if(!Number.isNaN(raw)) slider.value=raw;
+    updateSliderTrack(slider);
+    calculate();
+  });
   slider.addEventListener('input',()=>{input.value=slider.value;updateSliderTrack(slider);calculate()});
 }
 syncPair(dailyInput,dailySlider); syncPair(inflationInput,inflationSlider);
@@ -939,15 +956,16 @@ function renderCardDataUrl(){
   x.fillText('Günde '+fmt(last.daily)+' TL harcamak',540,175);
   x.fillText(last.years+' yılda sana şuna mal oluyor',540,230);
   
-  x.fillStyle='#10b981'; x.font='800 132px '+M; x.fillText(fmt(last.bal),540,425);
+  x.fillStyle='#10b981';
+  fitText(x,fmt(last.bal),540,425,920,132,76,M,'800');
   x.fillStyle='#f8fafc'; x.font='700 52px '+F; x.fillText('TL',540,498);
 
   const investText = last.grow && last.years > 1
     ? `Ayda ${fmt(last.monthlyInvest)} TL → ${fmt(last.lastMonthly)} TL artan yatırımla oluşan vade sonu tutarı.`
     : `Her ay ortalama ${fmt(last.avgMonthlyInvest)} TL yatırılarak aylık bileşik getiriyle oluşan vade sonu tutarı.`;
 
-  x.fillStyle='#6ee7b7'; x.font='500 22px '+F;
-  x.fillText(investText, 540, 548);
+  x.fillStyle='#6ee7b7';
+  fitText(x,investText,540,548,920,22,16,F,'500');
   
   x.fillStyle='#f43f5e'; x.font='600 35px '+F; 
   x.fillText(`${last.years} Yılda Cebinden Çıkan Etiket Toplamı:`, 540, 635);
@@ -962,11 +980,12 @@ function renderCardDataUrl(){
   x.fillText('Birikimin Bugünkü Karşılığı:', 540, 915);
   x.font='800 46px '+M; x.fillText(fmt(last.real)+' TL', 540, 968);
 
-  x.fillStyle='#94a3b8'; x.font='500 22px '+F;
-  x.fillText(last.scenarioCard, 540, 1025);
+  x.fillStyle='#94a3b8';
+  fitText(x,last.scenarioCard,540,1025,920,22,16,F,'500');
   
-  x.fillStyle='#64748b'; x.font='500 28px '+F;
-  x.fillText('Yıllık Getiri %'+last.rate+' · Yıllık Enflasyon %'+last.inflation+(last.grow?' · Harcama enflasyonla artıyor':''),540,1095);
+  x.fillStyle='#64748b';
+  const paramText = 'Yıllık Getiri %'+last.rate+' · Yıllık Enflasyon %'+last.inflation+(last.grow?' · Harcama enflasyonla artıyor':'');
+  fitText(x,paramText,540,1095,920,28,18,F,'500');
   
   x.fillStyle='#64748b'; x.font='400 24px '+F; x.fillText('Farkındalık simülasyonudur, yatırım tavsiyesi değildir.',540,1225);
   
