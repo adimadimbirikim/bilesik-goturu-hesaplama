@@ -697,6 +697,7 @@ input:checked + .slider-toggle:before {
           <div>
             <span id="spentTitle">1 Yılda Harcanan</span>
             <span class="small-note" id="spentNote">Etiket toplamı</span>
+            <span class="sub-val" id="spentRealSub">Enflasyondan arındırılmış: 0 TL</span>
           </div>
           <b id="totalSpent">0 TL</b>
         </div>
@@ -704,7 +705,7 @@ input:checked + .slider-toggle:before {
           <div>
             <span id="oppTitle">1 Yıl Sonraki Servet</span>
             <span class="small-note">Bileşik birikim</span>
-            <span class="sub-val" id="oppRealSub">Reel: 0 TL</span>
+            <span class="sub-val" id="oppRealSub">Enflasyondan arındırılmış: 0 TL</span>
           </div>
           <b id="opportunityCost">0 TL</b>
         </div>
@@ -924,6 +925,7 @@ function calculate(){
   $('sub').textContent = (lastMonthly>0?'Son yılki aylık harcamanın yaklaşık '+fmt(finalOpp/lastMonthly)+' katı · ':'')+'Reel getiri: %'+realRet.toFixed(1).replace('.',',');
   
   $('spentTitle').textContent = `${years} Yılda Harcanan`;
+  $('spentRealSub').textContent = `Enflasyondan arındırılmış: ${fmt(realSpent)} TL`;
   $('oppTitle').textContent = `${years} Yıl Sonraki Servet`;
   $('oppRealSub').textContent = `Enflasyondan arındırılmış: ${fmt(real)} TL`;
   $('totalSpent').textContent = fmt(cumSpent)+' TL';
