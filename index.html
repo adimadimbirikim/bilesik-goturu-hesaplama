@@ -699,7 +699,7 @@ input:checked + .slider-toggle:before {
         </div>
         <div class="stat b">
           <div>
-            <span>Bugünkü Alım Gücü</span>
+            <span>Birikimin Bugünkü Karşılığı</span>
             <span class="small-note" id="realNote">Enflasyondan arınmış</span>
           </div>
           <b id="realVal">0 TL</b>
@@ -839,6 +839,25 @@ function countTo(node,from,to,ms=550){
   })(t0);
 }
 
+function getScenarioNote(rate, inflation){
+  if(rate > inflation){
+    return {
+      ui: 'Reel getiri pozitif · Birikim enflasyonu aşıyor',
+      card: 'Getiri enflasyonun üzerinde: birikimin bugünkü değeri daha yüksek.'
+    };
+  }
+  if(rate < inflation){
+    return {
+      ui: 'Reel getiri negatif · Enflasyon birikimi aşındırıyor',
+      card: 'Getiri enflasyonun altında: birikim vade sonu enflasyonuna maruz kalır.'
+    };
+  }
+  return {
+    ui: 'Reel getiri başabaş · Alım gücü korunuyor',
+    card: 'Getiri enflasyona eşit: aylık giriş ve vade sonu enflasyon indirgemesi.'
+  };
+}
+
 function calculate(){
   const daily=parseFloat(dailyInput.value)||0;
   const inflation=parseFloat(inflationInput.value)||0;
@@ -867,7 +886,10 @@ function calculate(){
   const extra = finalOpp-cumSpent;
   const realRet = ((1+rate/100)/(1+inflation/100)-1)*100;
   const lastMonthly = cur*365/12;
-  last={daily,inflation,rate,years,grow,spent:cumSpent,bal:finalOpp,real,realSpent};
+  const monthlyInvest = (daily*365)/12;
+  const avgMonthlyInvest = years > 0 ? cumSpent / (years * 12) : 0;
+  const scenario = getScenarioNote(rate, inflation);
+  last={daily,inflation,rate,years,grow,spent:cumSpent,bal:finalOpp,real,realSpent,monthlyInvest,lastMonthly,avgMonthlyInvest,scenarioCard:scenario.card};
 
   $('lead').textContent = 'Günde '+fmt(daily)+' TL harcamak, '+years+' yılda sana şuna mal oluyor';
   countTo($('heroNum'),shown,finalOpp); shown=finalOpp;
@@ -884,7 +906,7 @@ function calculate(){
   $('realVal').textContent = fmt(real)+' TL';
   
   $('spentNote').textContent = `${years} yıldaki etiket toplamı`;
-  $('realNote').textContent = `Harcamanın Bugünkü Değeri: ${fmt(realSpent)} TL → Birikimin Bugünkü Değeri: ${fmt(real)} TL`;
+  $('realNote').textContent = scenario.ui;
 
   document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',+c.dataset.v===daily));
 }
@@ -914,33 +936,37 @@ function renderCardDataUrl(){
 
   x.textAlign='center';
   x.fillStyle='#94a3b8'; x.font='600 38px '+F;
-  x.fillText('Günde '+fmt(last.daily)+' TL harcamak',540,215);
-  x.fillText(last.years+' yılda sana şuna mal oluyor',540,270);
+  x.fillText('Günde '+fmt(last.daily)+' TL harcamak',540,175);
+  x.fillText(last.years+' yılda sana şuna mal oluyor',540,230);
   
-  x.fillStyle='#10b981'; x.font='800 132px '+M; x.fillText(fmt(last.bal),540,490);
-  x.fillStyle='#f8fafc'; x.font='700 52px '+F; x.fillText('TL',540,565);
+  x.fillStyle='#10b981'; x.font='800 132px '+M; x.fillText(fmt(last.bal),540,425);
+  x.fillStyle='#f8fafc'; x.font='700 52px '+F; x.fillText('TL',540,498);
+
+  const investText = last.grow && last.years > 1
+    ? `Ayda ${fmt(last.monthlyInvest)} TL → ${fmt(last.lastMonthly)} TL artan yatırımla oluşan vade sonu tutarı.`
+    : `Her ay ortalama ${fmt(last.avgMonthlyInvest)} TL yatırılarak aylık bileşik getiriyle oluşan vade sonu tutarı.`;
+
+  x.fillStyle='#6ee7b7'; x.font='500 22px '+F;
+  x.fillText(investText, 540, 548);
   
-  x.fillStyle='#f43f5e'; x.font='600 38px '+F; 
-  x.fillText(`${last.years} Yılda Cebinden Çıkan Etiket Toplamı:`, 540, 690);
-  x.font='800 48px '+M; x.fillText(fmt(last.spent)+' TL', 540, 745);
+  x.fillStyle='#f43f5e'; x.font='600 35px '+F; 
+  x.fillText(`${last.years} Yılda Cebinden Çıkan Etiket Toplamı:`, 540, 635);
+  x.font='800 45px '+M; x.fillText(fmt(last.spent)+' TL', 540, 688);
   
-  x.fillStyle='#38bdf8'; x.font='600 38px '+F;
-  x.fillText('Bugünkü Alım Gücü Karşılığı:', 540, 845);
-  x.font='800 48px '+M; x.fillText(fmt(last.real)+' TL', 540, 900);
+  x.fillStyle='#cbd5e1'; x.font='600 35px '+F;
+  x.fillText('Harcamanın Bugünkü Değeri:', 540, 775);
+  x.fillStyle='#f8fafc'; x.font='800 45px '+M;
+  x.fillText(fmt(last.realSpent)+' TL', 540, 828);
   
-  x.fillStyle='rgba(15, 23, 42, 0.7)';
-  x.strokeStyle='rgba(56, 189, 248, 0.2)';
-  x.lineWidth=1.5;
-  x.beginPath();
-  x.roundRect(90, 935, 900, 75, 12);
-  x.fill();
-  x.stroke();
-  
+  x.fillStyle='#38bdf8'; x.font='600 35px '+F;
+  x.fillText('Birikimin Bugünkü Karşılığı:', 540, 915);
+  x.font='800 46px '+M; x.fillText(fmt(last.real)+' TL', 540, 968);
+
   x.fillStyle='#94a3b8'; x.font='500 22px '+F;
-  x.fillText(`Harcamanın Bugünkü Değeri: ${fmt(last.realSpent)} TL → Birikimin Bugünkü Değeri: ${fmt(last.real)} TL`, 540, 980);
+  x.fillText(last.scenarioCard, 540, 1025);
   
   x.fillStyle='#64748b'; x.font='500 28px '+F;
-  x.fillText('Yıllık Getiri %'+last.rate+' · Yıllık Enflasyon %'+last.inflation+(last.grow?' · Harcama enflasyonla artıyor':''),540,1075);
+  x.fillText('Yıllık Getiri %'+last.rate+' · Yıllık Enflasyon %'+last.inflation+(last.grow?' · Harcama enflasyonla artıyor':''),540,1095);
   
   x.fillStyle='#64748b'; x.font='400 24px '+F; x.fillText('Farkındalık simülasyonudur, yatırım tavsiyesi değildir.',540,1225);
   
